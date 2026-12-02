@@ -563,3 +563,12 @@ img, svg, video{max-width:100%;}
 .push-actions{display:flex; gap:8px; flex-wrap:wrap;}
 .note-badge{flex:none; width:44px; height:44px; display:grid; place-items:center;}
 .note-badge svg{width:40px; height:40px;}
+/* K-drama / C-drama labels */
+.kind-pill{font-size:11px; font-weight:800; letter-spacing:0.02em; padding:3px 8px; border-radius:999px; color:#fff; white-space:nowrap;}
+.kind-pill.kind-k{background:#8E6EB0;}
+.kind-pill.kind-c{background:#C0395B;}
+.kind-txt{font-weight:800;}
+.kind-txt.kind-k{color:var(--lavender-dark);}
+.kind-txt.kind-c{color:#C0395B;}
+.ranking .kind-txt.kind-k{color:#C7AEE0;}
+.ranking .kind-txt.kind-c{color:#F29BB4;}
