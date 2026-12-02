@@ -6,10 +6,11 @@ import { pushPromptState, setAppBadge } from "./push.js";
 /* ---------- small components ---------- */
 export function posterHtml(d, tag){
   const [a,b] = GRADS[hash(d.id)%GRADS.length];
-  const top = `<div class="p-top">${tag?`<span class="p-tag">${tag}</span>`:"<span></span>"}<span>${d.poster?"":d.year}</span></div>`;
+  const top = `<div class="p-top">${tag?`<span class="p-tag">${tag}</span>`:"<span></span>"}${kindPill(d)}</div>`;
   if (d.poster) return `<div class="poster" style="background:${b}"><img class="cover" src="${IMG(d.poster)}" alt="${esc(d.title)} poster" loading="lazy">${top}<span></span></div>`;
   return `<div class="poster" style="background:linear-gradient(170deg,${a} 0%,${b} 100%)"><img class="p-star" src="/star.png" alt="">${top}<div class="p-name">${esc(d.title)}</div></div>`;
 }
+export const kindPill = d => `<span class="kind-pill kind-${d.kind||"k"}">${KINDS[d.kind||"k"].one}</span>`;
 export const platChips = d => `<div class="plats">${plats(d).map(p=>`<span class="plat" style="background:${PLATFORMS[p].color}">${PLATFORMS[p].name}</span>`).join("")}</div>`;
 export function cardHtml(d, tag){
   return `<a class="card" href="#drama-${d.id}">${posterHtml(d, tag)}
@@ -24,7 +25,7 @@ export function thumbHtml(d, cls="rank-thumb"){
 export function rankRows(list){
   return list.map((d,i)=>`<a class="rank-row" href="#drama-${d.id}">
     <div class="rank-num">${String(i+1).padStart(2,"0")}</div>${thumbHtml(d)}
-    <div class="rank-body"><div class="rank-title">${esc(d.title)}</div><div class="rank-meta">${d.genres.slice(0,2).join(" · ")} · ${d.year}</div></div>
+    <div class="rank-body"><div class="rank-title">${esc(d.title)}</div><div class="rank-meta"><b class="kind-txt kind-${d.kind||"k"}">${KINDS[d.kind||"k"].one}</b> · ${d.genres.slice(0,2).join(" · ")} · ${d.year}</div></div>
     ${platChips(d)}<div class="rank-score">${starSvg("#fff")}${d.score.toFixed(1)}</div></a>`).join("");
 }
 // Older character presets (/avatars/aNN.svg, /avatars/presets/char-NN.jpg) now show the matching new portrait.
@@ -107,11 +108,12 @@ export async function viewHome(app){
   const recent = S.CAT.source==="tmdb" ? pop.filter(d=>d.year>=new Date().getFullYear()-2) : [...S.DRAMAS].sort((a,b)=>b.year-a.year||b.score-a.score);
   const trending = recent.filter(d=>d.kind==="k").slice(0,8), trendingC = recent.filter(d=>d.kind==="c").slice(0,8);
   const nK = S.DRAMAS.filter(d=>d.kind==="k").length, nC = S.DRAMAS.length - nK;
-  const ranking = [...S.DRAMAS].sort(byWeighted).slice(0,5);
-  const counts = Object.fromEntries(Object.keys(PLATFORMS).map(p=>[p, S.DRAMAS.filter(d=>plats(d).includes(p)).length]).filter(([,n])=>n>0).sort((a,b)=>b[1]-a[1]));
+  const K = S.DRAMAS.filter(d=>d.kind==="k");
+  const ranking = [...K].sort(byWeighted).slice(0,5);
+  const counts = Object.fromEntries(Object.keys(PLATFORMS).map(p=>[p, K.filter(d=>plats(d).includes(p)).length]).filter(([,n])=>n>0).sort((a,b)=>b[1]-a[1]));
   const day = new Date().toDateString();
-  const gems = S.DRAMAS.filter(d=>d.score>=4.1 && d.votes>=15 && d.votes<200).sort((a,b)=>hash(a.id+day)-hash(b.id+day)).slice(0,8);
-  const withProviders = S.DRAMAS.filter(d=>plats(d).length).length;
+  const gems = K.filter(d=>d.score>=4.1 && d.votes>=15 && d.votes<200).sort((a,b)=>hash(a.id+day)-hash(b.id+day)).slice(0,8);
+  const withProviders = K.filter(d=>plats(d).length).length;
   app.innerHTML = `
   <section class="hero">
     <div class="hero-decoration"></div>
@@ -140,9 +142,9 @@ export async function viewHome(app){
       <div class="scroller">${trendingC.map((d,i)=>cardHtml(d, `#${i+1} Trending`)).join("")}</div></section>`:""}
     <section class="block"><div class="block-head"><div><span class="eyebrow">From the community</span><h2>What everyone's saying</h2></div><a href="#community" class="see-all">Meet the community →</a></div>
       <div class="review-scroller" id="feed"><div class="empty small">Loading reviews…</div></div></section>
-    <div class="ranking"><div class="block-head"><div><span class="eyebrow">The nunchi ranking</span><h2>Top rated of all time</h2></div><a href="#ranking" class="see-all">See ranking →</a></div>${rankRows(ranking)}</div>
+    <div class="ranking"><div class="block-head"><div><span class="eyebrow">The nunchi ranking</span><h2>Top rated K-dramas</h2></div><a href="#ranking" class="see-all">See ranking →</a></div>${rankRows(ranking)}</div>
     <section class="block"><div class="block-head"><div><span class="eyebrow">Where to watch in ${esc(COUNTRY[S.region]||S.region)}</span><h2>Browse by platform</h2></div></div>
-      <div class="plat-tiles">${Object.entries(counts).map(([k,n])=>`<button class="plat-tile" style="background:${PLATFORMS[k].color}" data-plat="${k}"><span class="pt-name">${PLATFORMS[k].name}</span><span class="pt-count">${n.toLocaleString()} dramas →</span></button>`).join("")}</div></section>
+      <div class="plat-tiles">${Object.entries(counts).map(([k,n])=>`<button class="plat-tile" style="background:${PLATFORMS[k].color}" data-plat="${k}"><span class="pt-name">${PLATFORMS[k].name}</span><span class="pt-count">${n.toLocaleString()} K-dramas →</span></button>`).join("")}</div></section>
     ${gems.length?`<section class="block"><div class="block-head"><div><span class="eyebrow">Hidden gems</span><h2>Loved by few, adored by all</h2></div><a href="#catalog" class="see-all">Explore →</a></div>
       <div class="scroller">${gems.map(d=>cardHtml(d,"Hidden gem")).join("")}</div></section>`:""}
     <div class="cta"><div><span class="eyebrow">Your watchlist is waiting</span><h2>Never forget the drama someone told you to watch.</h2><p>Save it now. Obsess over it later.</p></div>
@@ -169,7 +171,7 @@ export function activityCard(it){
 }
 
 /* ---------- catalog ---------- */
-export const catState = {q:"", kind:"all", plat:"all", genre:"all", sort:"popular", decade:"all", limit:60};
+export const catState = {q:"", kind:"k", plat:"all", genre:"all", sort:"popular", decade:"all", limit:60};
 function filtered(){
   const q = catState.q.trim().toLowerCase();
   let list = S.DRAMAS.filter(d=>
@@ -179,19 +181,22 @@ function filtered(){
     (catState.genre==="all" || d.genres.includes(catState.genre)) &&
     (catState.decade==="all" || String(Math.floor(d.year/10)*10)===catState.decade));
   const s = catState.sort;
-  list.sort(s==="new"?(a,b)=>b.year-a.year||b.pop-a.pop : s==="az"?(a,b)=>a.title.localeCompare(b.title) : s==="old"?(a,b)=>a.year-b.year : s==="score"?byWeighted : (a,b)=>b.pop-a.pop||byWeighted(a,b));
+  // K-dramas always come first; C-dramas follow when "All" is picked.
+  const kFirst = f => (a,b)=>(a.kind==="c")-(b.kind==="c") || f(a,b);
+  list.sort(kFirst(s==="new"?(a,b)=>b.year-a.year||b.pop-a.pop : s==="az"?(a,b)=>a.title.localeCompare(b.title) : s==="old"?(a,b)=>a.year-b.year : s==="score"?byWeighted : (a,b)=>b.pop-a.pop||byWeighted(a,b)));
   return list;
 }
 const allGenres = () => { const c={}; S.DRAMAS.forEach(d=>d.genres.forEach(g=>c[g]=(c[g]||0)+1)); return Object.entries(c).sort((a,b)=>b[1]-a[1]).map(x=>x[0]); };
 export function viewCatalog(app){
   const decades = [...new Set(S.DRAMAS.map(d=>Math.floor(d.year/10)*10))].sort((a,b)=>b-a);
-  const pc = Object.keys(PLATFORMS).map(k=>[k, S.DRAMAS.filter(d=>plats(d).includes(k)).length]).filter(([,n])=>n);
+  const pool = S.DRAMAS.filter(d=>catState.kind==="all"||d.kind===catState.kind);
+  const pc = Object.keys(PLATFORMS).map(k=>[k, pool.filter(d=>plats(d).includes(k)).length]).filter(([,n])=>n);
   app.innerHTML = `<div class="wrap">
     <div class="page-head"><span class="eyebrow">The catalog</span><h1>Every K-drama and C-drama, and where to watch it</h1>
       <p>${S.DRAMAS.length.toLocaleString()} series. Platforms shown for ${esc(COUNTRY[S.region]||S.region)}; change the country at the top.</p></div>
     <div class="filters">
       <div class="search-bar"><svg aria-hidden="true"><use href="#search"/></svg><input id="catQ" type="search" placeholder="Search titles or plots..." aria-label="Search titles or plots" value="${esc(catState.q)}"></div>
-      <div class="filter-row chips-scroll" id="kindChips">${[["all","All",S.DRAMAS.length],...Object.entries(KINDS).map(([k,v])=>[k,v.name,S.DRAMAS.filter(d=>d.kind===k).length])].map(([k,l,n])=>`<button class="chip" data-kind="${k}" aria-pressed="${catState.kind===k}">${l}<span class="n">${n.toLocaleString()}</span></button>`).join("")}</div>
+      <div class="filter-row chips-scroll" id="kindChips">${[...Object.entries(KINDS).map(([k,v])=>[k,v.name,S.DRAMAS.filter(d=>d.kind===k).length]),["all","All",S.DRAMAS.length]].map(([k,l,n])=>`<button class="chip" data-kind="${k}" aria-pressed="${catState.kind===k}">${l}<span class="n">${n.toLocaleString()}</span></button>`).join("")}</div>
       <div class="filter-row selects">
         <select class="chip" id="catGenre" aria-label="Genre"><option value="all">All genres</option>${allGenres().map(g=>`<option ${catState.genre===g?"selected":""}>${esc(g)}</option>`).join("")}</select>
         <select class="chip" id="catDecade" aria-label="Decade"><option value="all">Any year</option>${decades.map(d=>`<option value="${d}" ${catState.decade==String(d)?"selected":""}>${d}s</option>`).join("")}</select>
@@ -356,7 +361,7 @@ function profileCard(d, e, who){
   return `<a class="card" href="#drama-${d.id}">${posterHtml(d)}
     <div class="t-title">${esc(d.title)}</div>
     <div class="their-rating ${r?"":"none"}">${r?`${starsRow(r)}<b>${r % 1 ? r.toFixed(1) : r}</b>`:`<span>Not rated yet</span>`}</div>
-    <div class="t-meta">${esc(d.genres[0]||"Drama")} · ${d.year} · ${starSvg("var(--line)")}<span>${d.score.toFixed(1)}</span></div></a>`;
+    <div class="t-meta"><b class="kind-txt kind-${d.kind||"k"}">${KINDS[d.kind||"k"].one}</b> · ${esc(d.genres[0]||"Drama")} · ${d.year} · ${starSvg("var(--line)")}<span>${d.score.toFixed(1)}</span></div></a>`;
 }
 export async function viewProfile(app, handle){
   if (!S.me) return viewLocked(app, "This profile is private", "Only members can see other people's profiles, reviews and lists. It's free and takes a minute.");

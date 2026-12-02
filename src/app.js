@@ -159,8 +159,8 @@ document.addEventListener("input", e=>{
   if (t.id==="catQ"){ catState.q=t.value; catState.limit=60; renderResults(); }
   if (t.id==="memberQ") renderMembers();
   if (t.id==="favQ"){ const q=t.value.trim().toLowerCase(); const el=$("#favResults");
-    el.innerHTML = q.length<2 ? "" : S.DRAMAS.filter(d=>d.title.toLowerCase().includes(q) && !S.me.favorites.includes(d.id)).sort((a,b)=>b.pop-a.pop).slice(0,6)
-      .map(d=>`<button type="button" class="fav-option" data-fav="${d.id}">${thumbHtml(d)}<span>${esc(d.title)} <small>${d.year}</small></span><b>＋</b></button>`).join(""); }
+    el.innerHTML = q.length<2 ? "" : S.DRAMAS.filter(d=>d.title.toLowerCase().includes(q) && !S.me.favorites.includes(d.id)).sort((a,b)=>(a.kind==="c")-(b.kind==="c")||b.pop-a.pop).slice(0,6)
+      .map(d=>`<button type="button" class="fav-option" data-fav="${d.id}">${thumbHtml(d)}<span>${esc(d.title)} <small>${d.kind==="c"?"C-drama":"K-drama"} · ${d.year}</small></span><b>＋</b></button>`).join(""); }
 });
 document.addEventListener("change", async e=>{
   const t=e.target;
@@ -205,7 +205,8 @@ document.addEventListener("click", async e=>{
     document.querySelectorAll("#platChips .chip").forEach(c=>c.setAttribute("aria-pressed", c.dataset.plat===catState.plat)); renderResults(); }
   if (b.dataset.kind){ e.preventDefault(); Object.assign(catState,{kind:b.dataset.kind, limit:60});
     if (location.hash!=="#catalog"){ Object.assign(catState,{q:"", genre:"all", plat:"all"}); go("#catalog"); return; }
-    document.querySelectorAll("#kindChips .chip").forEach(c=>c.setAttribute("aria-pressed", c.dataset.kind===catState.kind)); renderResults(); }
+    if (catState.plat!=="all") catState.plat="all";
+    const y=scrollY, sx=$("#kindChips")?.scrollLeft||0; viewCatalog($("#app")); scrollTo(0,y); if($("#kindChips")) $("#kindChips").scrollLeft=sx; }
   if (b.dataset.rankkind){ S.rankKind=b.dataset.rankkind; route(); }
   if (b.dataset.genre){ Object.assign(catState,{genre:b.dataset.genre, q:"", plat:"all", limit:60}); go("#catalog"); }
   if (b.dataset.tab){ S.listTab=b.dataset.tab; route(); }
