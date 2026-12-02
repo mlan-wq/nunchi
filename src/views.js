@@ -465,9 +465,11 @@ export async function viewNotifications(app){
     $("#notes").innerHTML = ns.length ? ns.map(n=>{ const d = n.dramaId && S.BYID.get(n.dramaId);
       if (n.type==="badge") { const bd = badgesFor({},0).find(x=>x.key===n.badge);
         return `<a class="note ${n.unread?"unread":""}" href="#u-${esc(S.me.handle)}"><span class="note-badge">${bd?.icon||""}</span><div>You earned the badge <b>${esc(bd?.name||"New badge")}</b>${bd?` · ${esc(bd.desc)}`:""}<div class="handle">${timeAgo(n.at)}</div></div></a>`; }
-      const what = n.type==="follow" ? "started following you" : n.type==="like" ? `liked your review of <b>${esc(d?.title||"a drama")}</b>` : `commented on your review of <b>${esc(d?.title||"a drama")}</b>: “${esc(n.text||"")}”`;
+      const t = `<b>${esc(d?.title||n.title||"a drama")}</b>`, st = n.rating ? ` · ${n.rating}★` : "";
+      const what = n.type==="activity" ? (n.act==="review" ? `reviewed ${t}${st}` : n.act==="done" ? `finished ${t}${st}` : n.act==="watching" ? `started watching ${t}` : n.act==="want" ? `wants to watch ${t}` : `rated ${t}${st}`) :
+        n.type==="follow" ? "started following you" : n.type==="like" ? `liked your review of <b>${esc(d?.title||"a drama")}</b>` : `commented on your review of <b>${esc(d?.title||"a drama")}</b>: “${esc(n.text||"")}”`;
       const href = n.type==="follow" ? `#u-${esc(n.user.handle)}` : `#drama-${esc(n.dramaId)}`;
       return `<a class="note ${n.unread?"unread":""}" href="${href}">${avatarHtml(n.user,44)}<div><b>${esc(n.user.name)}</b> ${what}<div class="handle">${timeAgo(n.at)}</div></div>${d?thumbHtml(d,"note-thumb"):""}</a>`; }).join("")
-      : `<div class="empty"><img src="/star.png" alt="">No notifications yet. When someone follows you, likes or comments on your reviews, you'll see it here.</div>`;
+      : `<div class="empty"><img src="/star.png" alt="">No notifications yet. When someone follows you, likes or comments on your reviews, or someone you follow rates or starts watching a drama, you'll see it here.</div>`;
   } catch(e){ $("#notes").innerHTML = `<div class="empty small">${esc(e.message)}</div>`; }
 }

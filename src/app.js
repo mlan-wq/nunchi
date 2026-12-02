@@ -115,7 +115,7 @@ async function rerender(){ const y = scrollY; await route(); scrollTo(0,y); }
 /* ---------- ACTIONS ---------- */
 async function setList(id, body, msg){
   if (!S.me) return requireLogin("Log in to save dramas to your list.");
-  try { S.me = {...S.me, ...await api(`list/${encodeURIComponent(id)}`,{method:"PUT",body:JSON.stringify(body)})}; if (msg) toast(msg); scheduleBadgeCheck(badgesFor); return true; } catch(err){ toast(err.message); return false; }
+  try { S.me = {...S.me, ...await api(`list/${encodeURIComponent(id)}`,{method:"PUT",body:JSON.stringify({...body, title:S.BYID.get(id)?.title})})}; if (msg) toast(msg); scheduleBadgeCheck(badgesFor); return true; } catch(err){ toast(err.message); return false; }
 }
 async function saveMe(body, msg){
   try { S.me = {...S.me, ...await api("me",{method:"PUT",body:JSON.stringify(body)})}; renderAuthSlot(); if (msg) toast(msg); return true; }
@@ -269,6 +269,12 @@ async function resizeImage(file, maxW, maxH){
   return new Promise(r=>c.toBlob(r, "image/jpeg", 0.86));
 }
 
+async function refreshUnread(){
+  if (!S.me) return;
+  try { const m = await api("me"); if (!S.me) return; if (m.unread!==S.me.unread) { S.me.unread = m.unread; renderAuthSlot(); }
+    else setAppBadge(m.unread||0); } catch {}
+}
+
 /* ---------- BOOT ---------- */
 async function boot(){
   document.querySelectorAll(".tabbar a").forEach(a=>{ const ic=a.querySelector(".tab-ic"); if (ic && !ic.innerHTML) ic.innerHTML = TAB_ICONS[a.dataset.v] || ""; });
@@ -292,9 +298,12 @@ async function boot(){
   try { onAuthChange(ev=>{ if (ev!=="token_refresh") loadMe().then(()=>syncPush()); }); } catch {}
   // force a fresh token (the stored one may have expired while the app slept) and retry once
   setRefresher(async ()=>{ restoreSessionCookies(); const u = await getUser(); if (!u) return null; await refreshSession().catch(()=>{}); return true; });
-  document.addEventListener("visibilitychange", ()=>{ if (document.visibilityState==="visible" && S.me) refreshSession().catch(()=>{}); });
+  // The home-screen app stays open in the background: refresh the bell whenever it comes back or a push arrives.
+  document.addEventListener("visibilitychange", ()=>{ if (document.visibilityState==="visible" && S.me) { refreshSession().catch(()=>{}).finally(refreshUnread); } });
+  window.addEventListener("pageshow", e=>{ if (e.persisted) refreshUnread(); });
+  navigator.serviceWorker?.addEventListener("message", e=>{ if (e.data?.type==="push") refreshUnread(); });
   await route();
   registerSW().then(()=>{ if (S.me) { syncPush(); scheduleBadgeCheck(badgesFor); } });
-  setInterval(async ()=>{ if (S.me && document.visibilityState==="visible") { try { const m = await api("me"); if (m.unread!==S.me.unread) { S.me.unread = m.unread; renderAuthSlot(); } } catch {} } }, 60000);
+  setInterval(()=>{ if (document.visibilityState==="visible") refreshUnread(); }, 30000);
 }
 boot();

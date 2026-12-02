@@ -82,6 +82,11 @@ const BADGE_NAMES: Record<string, string> = {
   "star-giver": "Star giver", gem: "Hidden gem hunter", joseon: "Joseon scholar", explorer: "Genre explorer", classic: "Classic soul",
   social: "Social butterfly", "fan-fav": "Fan favorite"
 };
+function activityLine(name: string, x: Record<string, unknown>) {
+  const t = String(x.title || "a drama"), stars = x.rating ? ` ${x.rating}★` : "";
+  return x.act === "review" ? `${name} reviewed ${t}${stars}` : x.act === "done" ? `${name} finished ${t}${stars}`
+    : x.act === "watching" ? `${name} started watching ${t}` : x.act === "want" ? `${name} wants to watch ${t}` : `${name} rated ${t}${stars}`;
+}
 async function unreadCount(uid: string) {
   const seen = await seenKey(uid);
   return (await keys(`notes/${uid}/`)).filter(k => !seen || k.split("/")[2] < seen).length;
@@ -93,6 +98,7 @@ async function pushTo(to: string, from: string, type: string, extra: Record<stri
   const msg = type === "follow" ? { title: `${name} started following you`, body: "Tap to see their profile.", url: `/#u-${who?.handle || ""}` }
     : type === "like" ? { title: `${name} liked your review`, body: "Tap to see it on Nunchi.", url: `/#drama-${extra.dramaId}` }
     : type === "comment" ? { title: `${name} commented on your review`, body: String(extra.text || ""), url: `/#drama-${extra.dramaId}` }
+    : type === "activity" ? { title: activityLine(name, extra), body: "Tap to see it on Nunchi.", url: `/#drama-${extra.dramaId}` }
     : { title: `You earned a badge: ${BADGE_NAMES[String(extra.badge)] || "New badge"}`, body: "Tap to see your badges.", url: "/#notifications" };
   const k = await vapid();
   const payload = JSON.stringify({ ...msg, badge: await unreadCount(to), tag: `${type}-${Date.now()}` });
@@ -101,6 +107,14 @@ async function pushTo(to: string, from: string, type: string, extra: Record<stri
     try { await webpush.sendNotification(sub, payload, { TTL: 86400, vapidDetails: { subject: "https://nunchi-kdrama.netlify.app", publicKey: k.publicKey, privateKey: k.privateKey } }); }
     catch (e: any) { if (e?.statusCode === 404 || e?.statusCode === 410) await S().delete(key); else console.error("push", e?.statusCode, e?.body); }
   }));
+}
+async function tellFollowers(me: Profile, dramaId: string, act: string, extra: { rating: number | null; title: string }) {
+  const tk = `actlast/${me.uid}/${dramaId}/${act}`;
+  const last = Number(await S().get(tk)) || 0;
+  if (Date.now() - last < 15 * 60 * 1000) return;
+  await S().set(tk, String(Date.now()));
+  const fans = (await keys(`followers/${me.uid}/`)).map(k => k.split("/")[2]).slice(0, 300);
+  await Promise.all(fans.map(f => notify(f, me.uid, "activity", { dramaId, act, ...extra })));
 }
 // Badges are worked out in the app (they need the catalog); the server keeps the earned set and announces new ones.
 // The first time it hears from someone it only records what they already have, so nobody gets a pile of old badges.
@@ -216,6 +230,7 @@ export default async (req: Request, _context: Context) => {
     const id = b.slice(0, 40);
     const body = await readBody(req);
     const cur: Entry = me.list[id] || { at: Date.now() };
+    const before = { status: cur.status, rating: cur.rating };
     if (body.status !== undefined) {
       if (body.status === "none") delete cur.status;
       else if (STATUSES.includes(body.status)) cur.status = body.status;
@@ -243,6 +258,12 @@ export default async (req: Request, _context: Context) => {
       } else await S().delete(rkey);
     }
     await saveProfile(me);
+    // Tell followers what changed (one note per kind of action per drama every 15 minutes).
+    const after = await getJSON(rkey);
+    const act = typeof body.review === "string" && after?.text && after.text !== old?.text ? "review"
+      : cur.status && cur.status !== before.status ? cur.status
+      : cur.rating && cur.rating !== before.rating ? "rated" : null;
+    if (act) await tellFollowers(me, id, act, { rating: cur.rating || null, title: typeof body.title === "string" ? body.title.slice(0, 120) : "" });
     return json(me);
   }
   if (a === "reviews" && b && method === "GET") {

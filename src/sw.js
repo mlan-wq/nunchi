@@ -8,6 +8,7 @@ self.addEventListener("push", e => {
     body: d.body || "", icon: "/icons/icon-192.png", badge: "/icons/icon-192.png", tag: d.tag, data: { url: d.url || "/#notifications" }
   })];
   if (typeof d.badge === "number" && self.navigator.setAppBadge) jobs.push((d.badge ? self.navigator.setAppBadge(d.badge) : self.navigator.clearAppBadge()).catch(() => {}));
+  jobs.push(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(ws => ws.forEach(w => w.postMessage({ type: "push" }))));
   e.waitUntil(Promise.all(jobs));
 });
 
