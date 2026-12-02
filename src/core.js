@@ -12,8 +12,17 @@ export const PLATFORMS = {
   paramount:{name:"Paramount+", color:"#0057B8", letter:"P+", url:q=>`https://www.paramountplus.com/search/?q=${q}`},
   crunchyroll:{name:"Crunchyroll", color:"#C4520F", letter:"C", url:q=>`https://www.crunchyroll.com/search?q=${q}`},
   tubi:{name:"Tubi", color:"#5B21B6", letter:"T", url:q=>`https://tubitv.com/search/${q}`},
-  odk:{name:"OnDemandKorea", color:"#0F766E", letter:"O", url:q=>`https://www.ondemandkorea.com/en/search?q=${q}`}
+  odk:{name:"OnDemandKorea", color:"#0F766E", letter:"O", url:q=>`https://www.ondemandkorea.com/en/search?q=${q}`},
+  iqiyi:{name:"iQIYI", color:"#1A7F2E", letter:"iQ", url:q=>`https://www.iq.com/search?query=${q}`},
+  wetv:{name:"WeTV", color:"#C2410C", letter:"W", url:q=>`https://wetv.vip/en/search?keyword=${q}`},
+  youku:{name:"Youku", color:"#1D4ED8", letter:"Y", url:q=>`https://www.youku.tv/search?keyword=${q}`},
+  mango:{name:"Mango TV", color:"#B45309", letter:"M", url:q=>`https://w.mgtv.com/search/?q=${q}`},
+  viu:{name:"Viu", color:"#A16207", letter:"V", url:q=>`https://www.viu.com/ott/search?keyword=${q}`}
 };
+// Drama kinds: Korean and Chinese (mainland, Taiwan, Hong Kong).
+export const KINDS = {k:{name:"K-dramas", one:"K-drama"}, c:{name:"C-dramas", one:"C-drama"}};
+export const ORIGIN = {CN:"China", TW:"Taiwan", HK:"Hong Kong", KR:"Korea"};
+export const kindLabel = d => KINDS[d.kind||"k"].one + (d.country==="TW"||d.country==="HK" ? ` · ${ORIGIN[d.country]}` : "");
 export const COUNTRY = {US:"United States",MX:"México",CO:"Colombia",AR:"Argentina",CL:"Chile",PE:"Perú",ES:"España",BR:"Brasil",VE:"Venezuela",EC:"Ecuador",CA:"Canada",GB:"United Kingdom"};
 export const GRADS = [["#D8CCE6","#8B7C9C"],["#F1C6D8","#A8607F"],["#C9BAD6","#5E4F78"],["#B8C4E6","#4A5482"],["#F3D9C4","#B07A62"],["#CDE3DA","#5E8A7C"],["#E6C8E8","#7C4E86"],["#A9A5B5","#3D3A55"]];
 export const STATUS = {want:"Want to watch", watching:"Watching", done:"Finished"};

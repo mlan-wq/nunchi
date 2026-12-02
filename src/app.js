@@ -137,7 +137,7 @@ async function toggleThread(article){
 
 document.addEventListener("submit", async e=>{
   const f = e.target;
-  if (f.id==="heroSearch"){ e.preventDefault(); Object.assign(catState,{q:$("#heroQ").value, plat:"all", genre:"all", limit:60}); go("#catalog"); }
+  if (f.id==="heroSearch"){ e.preventDefault(); Object.assign(catState,{q:$("#heroQ").value, kind:"all", plat:"all", genre:"all", limit:60}); go("#catalog"); }
   if (f.id==="authForm") submitAuth(e);
   if (f.classList.contains("cmt-form")){ e.preventDefault();
     const text = f.text.value.trim(); if (!text) return; const rid = f.dataset.rid, [dramaId, author] = rid.split("|");
@@ -187,7 +187,7 @@ document.addEventListener("click", async e=>{
     return; }
   const back = e.target.closest("a.back");
   if (back && fromHash && (fromHash===back.getAttribute("href") || fromHash==="#catalog")) { e.preventDefault(); history.back(); return; }
-  const b = e.target.closest("button, a[data-act], a[data-jump]"); if(!b) return;
+  const b = e.target.closest("button, a[data-act], a[data-jump], a[data-kind]"); if(!b) return;
   const id = decodeURIComponent(location.hash).startsWith("#drama-") ? decodeURIComponent(location.hash).slice(7) : null;
   const act = b.dataset.act;
   if (b.dataset.jump){ e.preventDefault(); document.getElementById(b.dataset.jump)?.scrollIntoView({behavior:"smooth"}); setTimeout(()=>$("#reviewText")?.focus({preventScroll:true}), 500); return; }
@@ -203,6 +203,10 @@ document.addEventListener("click", async e=>{
   if (b.dataset.plat){ catState.plat=b.dataset.plat; catState.limit=60;
     if (location.hash!=="#catalog"){ catState.q=""; catState.genre="all"; go("#catalog"); return; }
     document.querySelectorAll("#platChips .chip").forEach(c=>c.setAttribute("aria-pressed", c.dataset.plat===catState.plat)); renderResults(); }
+  if (b.dataset.kind){ e.preventDefault(); Object.assign(catState,{kind:b.dataset.kind, limit:60});
+    if (location.hash!=="#catalog"){ Object.assign(catState,{q:"", genre:"all", plat:"all"}); go("#catalog"); return; }
+    document.querySelectorAll("#kindChips .chip").forEach(c=>c.setAttribute("aria-pressed", c.dataset.kind===catState.kind)); renderResults(); }
+  if (b.dataset.rankkind){ S.rankKind=b.dataset.rankkind; route(); }
   if (b.dataset.genre){ Object.assign(catState,{genre:b.dataset.genre, q:"", plat:"all", limit:60}); go("#catalog"); }
   if (b.dataset.tab){ S.listTab=b.dataset.tab; route(); }
   if (b.dataset.avtab){ S.avatarTab=b.dataset.avtab; keepFormRerender(); return; }
@@ -268,7 +272,7 @@ async function resizeImage(file, maxW, maxH){
 async function boot(){
   document.querySelectorAll(".tabbar a").forEach(a=>{ const ic=a.querySelector(".tab-ic"); if (ic && !ic.innerHTML) ic.innerHTML = TAB_ICONS[a.dataset.v] || ""; });
   try { S.CAT = await (await fetch("/data/dramas.json")).json(); } catch { S.CAT = {source:"seed", regions:["US"], dramas:[]}; }
-  S.DRAMAS = S.CAT.dramas; S.BYID = new Map(S.DRAMAS.map(d=>[d.id,d]));
+  S.DRAMAS = S.CAT.dramas; for (const d of S.DRAMAS) d.kind ||= "k"; S.BYID = new Map(S.DRAMAS.map(d=>[d.id,d]));
   const guess = (navigator.language||"").split("-")[1]?.toUpperCase();
   S.region = ls.get("nunchi:region", S.CAT.regions.includes(guess) ? guess : S.CAT.regions[0]);
   if (!S.CAT.regions.includes(S.region)) S.region = S.CAT.regions[0];
@@ -276,7 +280,7 @@ async function boot(){
   $("#region").title = "Streaming country";
   $("#dataNote").innerHTML = S.CAT.source==="tmdb"
     ? `Posters and data from <a href="https://www.themoviedb.org" target="_blank" rel="noopener">TMDB</a>, streaming data by JustWatch. This product uses the TMDB API but is not endorsed or certified by TMDB.`
-    : `${S.DRAMAS.length} K-dramas in the starter catalog · streaming availability for the US`;
+    : `${S.DRAMAS.length} dramas in the starter catalog · streaming availability for the US`;
   try {
     const cb = await handleAuthCallback();
     if (cb?.type==="invite" && cb.token){ pendingToken=cb.token; openAuth("invite"); }

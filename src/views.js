@@ -1,5 +1,5 @@
 // UI components and views for Nunchi. Imported by app.js.
-import { S, $, esc, hash, starSvg, IMG, PLATFORMS, COUNTRY, GRADS, STATUS, plats, weighted, byWeighted, timeAgo, api, ls, AVATARS, AVATAR_GROUPS, BANNERS } from "./core.js";
+import { S, $, esc, hash, starSvg, IMG, PLATFORMS, COUNTRY, GRADS, STATUS, plats, weighted, byWeighted, timeAgo, api, ls, AVATARS, AVATAR_GROUPS, BANNERS, KINDS, kindLabel } from "./core.js";
 import { BADGE_ART, TAB_ICONS } from "./icons.js";
 import { pushPromptState, setAppBadge } from "./push.js";
 
@@ -75,9 +75,9 @@ export function badgesFor(p, reviewsCount){
   const oldies = done.filter(d=>d.year<2010).length;
   const rated = list.filter(([,e])=>e.rating).length;
   return [
-    ["first-finale","First finale","Finished your first K-drama", done.length>=1],
-    ["binge","Binge royalty","Finished 10 K-dramas", done.length>=10],
-    ["veteran","Drama veteran","Finished 50 K-dramas", done.length>=50],
+    ["first-finale","First finale","Finished your first drama", done.length>=1],
+    ["binge","Binge royalty","Finished 10 dramas", done.length>=10],
+    ["veteran","Drama veteran","Finished 50 dramas", done.length>=50],
     ["critic","Critic","Wrote your first review", reviewsCount>=1],
     ["pen-gold","Pen of gold","Wrote 10 reviews", reviewsCount>=10],
     ["star-giver","Star giver","Rated 25 dramas", rated>=25],
@@ -104,7 +104,9 @@ export function viewLocked(app, title, text){
 /* ---------- home ---------- */
 export async function viewHome(app){
   const pop = [...S.DRAMAS].sort((a,b)=>b.pop-a.pop);
-  const trending = (S.CAT.source==="tmdb" ? pop.filter(d=>d.year>=new Date().getFullYear()-2) : [...S.DRAMAS].sort((a,b)=>b.year-a.year||b.score-a.score)).slice(0,8);
+  const recent = S.CAT.source==="tmdb" ? pop.filter(d=>d.year>=new Date().getFullYear()-2) : [...S.DRAMAS].sort((a,b)=>b.year-a.year||b.score-a.score);
+  const trending = recent.filter(d=>d.kind==="k").slice(0,8), trendingC = recent.filter(d=>d.kind==="c").slice(0,8);
+  const nK = S.DRAMAS.filter(d=>d.kind==="k").length, nC = S.DRAMAS.length - nK;
   const ranking = [...S.DRAMAS].sort(byWeighted).slice(0,5);
   const counts = Object.fromEntries(Object.keys(PLATFORMS).map(p=>[p, S.DRAMAS.filter(d=>plats(d).includes(p)).length]).filter(([,n])=>n>0).sort((a,b)=>b[1]-a[1]));
   const day = new Date().toDateString();
@@ -116,13 +118,14 @@ export async function viewHome(app){
     <svg class="hero-sparkle" viewBox="0 0 40 40" aria-hidden="true"><use href="#sparkle" fill="currentColor"/></svg>
     <img class="hero-star" src="/star.png" alt="">
     <div class="wrap hero-inner">
-      <span class="eyebrow">${S.me?`Hi ${esc(S.me.name.split(" ")[0])}!`:"Your K-drama space"}</span>
+      <span class="eyebrow">${S.me?`Hi ${esc(S.me.name.split(" ")[0])}!`:"Your drama space"}</span>
       <h1>Find your next<br><span class="accent">obsession.</span></h1>
-      <p>Rate what you watch, discover what everyone is talking about, and find exactly where to stream every K-drama.</p>
+      <p>Rate what you watch, discover what everyone is talking about, and find exactly where to stream every K-drama and C-drama.</p>
       <form class="search-bar" id="heroSearch" role="search"><svg aria-hidden="true"><use href="#search"/></svg>
-        <input id="heroQ" type="search" placeholder="Search for a K-drama..." aria-label="Search for a K-drama"><button class="btn" type="submit">Search</button></form>
+        <input id="heroQ" type="search" placeholder="Search K-dramas and C-dramas..." aria-label="Search K-dramas and C-dramas"><button class="btn" type="submit">Search</button></form>
       <div class="hero-stats">
-        <div><b>${S.DRAMAS.length.toLocaleString()}</b>K-dramas</div>
+        <div><b>${nK.toLocaleString()}</b>K-dramas</div>
+        ${nC?`<div><b>${nC.toLocaleString()}</b>C-dramas</div>`:""}
         <div><b>${withProviders.toLocaleString()}</b>streaming in ${esc(COUNTRY[S.region]||S.region)}</div>
         <div><b>${Object.keys(counts).length}</b>platforms</div>
       </div>
@@ -131,13 +134,15 @@ export async function viewHome(app){
   <div class="wrap">
     ${S.me?pushCardHtml("home"):""}
     ${S.me?`<section class="block" id="friendsBlock" hidden><div class="block-head"><div><span class="eyebrow">Your people</span><h2>Friends' activity</h2></div><a href="#community" class="see-all">Find friends →</a></div><div class="activity-row" id="friendsAct"></div></section>`:""}
-    <section class="block"><div class="block-head"><div><span class="eyebrow">Everyone's watching</span><h2>Trending now</h2></div><a href="#catalog" class="see-all">View all →</a></div>
+    <section class="block"><div class="block-head"><div><span class="eyebrow">Everyone's watching</span><h2>Trending K-dramas</h2></div><a href="#catalog" class="see-all" data-kind="k">View all →</a></div>
       <div class="scroller">${trending.map((d,i)=>cardHtml(d, `#${i+1} Trending`)).join("")}</div></section>
+    ${trendingC.length?`<section class="block"><div class="block-head"><div><span class="eyebrow">From China, Taiwan & Hong Kong</span><h2>Trending C-dramas</h2></div><a href="#catalog" class="see-all" data-kind="c">View all →</a></div>
+      <div class="scroller">${trendingC.map((d,i)=>cardHtml(d, `#${i+1} Trending`)).join("")}</div></section>`:""}
     <section class="block"><div class="block-head"><div><span class="eyebrow">From the community</span><h2>What everyone's saying</h2></div><a href="#community" class="see-all">Meet the community →</a></div>
       <div class="review-scroller" id="feed"><div class="empty small">Loading reviews…</div></div></section>
     <div class="ranking"><div class="block-head"><div><span class="eyebrow">The nunchi ranking</span><h2>Top rated of all time</h2></div><a href="#ranking" class="see-all">See ranking →</a></div>${rankRows(ranking)}</div>
     <section class="block"><div class="block-head"><div><span class="eyebrow">Where to watch in ${esc(COUNTRY[S.region]||S.region)}</span><h2>Browse by platform</h2></div></div>
-      <div class="plat-tiles">${Object.entries(counts).map(([k,n])=>`<button class="plat-tile" style="background:${PLATFORMS[k].color}" data-plat="${k}"><span class="pt-name">${PLATFORMS[k].name}</span><span class="pt-count">${n.toLocaleString()} K-dramas →</span></button>`).join("")}</div></section>
+      <div class="plat-tiles">${Object.entries(counts).map(([k,n])=>`<button class="plat-tile" style="background:${PLATFORMS[k].color}" data-plat="${k}"><span class="pt-name">${PLATFORMS[k].name}</span><span class="pt-count">${n.toLocaleString()} dramas →</span></button>`).join("")}</div></section>
     ${gems.length?`<section class="block"><div class="block-head"><div><span class="eyebrow">Hidden gems</span><h2>Loved by few, adored by all</h2></div><a href="#catalog" class="see-all">Explore →</a></div>
       <div class="scroller">${gems.map(d=>cardHtml(d,"Hidden gem")).join("")}</div></section>`:""}
     <div class="cta"><div><span class="eyebrow">Your watchlist is waiting</span><h2>Never forget the drama someone told you to watch.</h2><p>Save it now. Obsess over it later.</p></div>
@@ -164,11 +169,12 @@ export function activityCard(it){
 }
 
 /* ---------- catalog ---------- */
-export const catState = {q:"", plat:"all", genre:"all", sort:"popular", decade:"all", limit:60};
+export const catState = {q:"", kind:"all", plat:"all", genre:"all", sort:"popular", decade:"all", limit:60};
 function filtered(){
   const q = catState.q.trim().toLowerCase();
   let list = S.DRAMAS.filter(d=>
     (!q || d.title.toLowerCase().includes(q) || (d.original||"").includes(catState.q.trim()) || d.synopsis.toLowerCase().includes(q)) &&
+    (catState.kind==="all" || d.kind===catState.kind) &&
     (catState.plat==="all" || plats(d).includes(catState.plat)) &&
     (catState.genre==="all" || d.genres.includes(catState.genre)) &&
     (catState.decade==="all" || String(Math.floor(d.year/10)*10)===catState.decade));
@@ -181,10 +187,11 @@ export function viewCatalog(app){
   const decades = [...new Set(S.DRAMAS.map(d=>Math.floor(d.year/10)*10))].sort((a,b)=>b-a);
   const pc = Object.keys(PLATFORMS).map(k=>[k, S.DRAMAS.filter(d=>plats(d).includes(k)).length]).filter(([,n])=>n);
   app.innerHTML = `<div class="wrap">
-    <div class="page-head"><span class="eyebrow">The catalog</span><h1>Every K-drama, and where to watch it</h1>
+    <div class="page-head"><span class="eyebrow">The catalog</span><h1>Every K-drama and C-drama, and where to watch it</h1>
       <p>${S.DRAMAS.length.toLocaleString()} series. Platforms shown for ${esc(COUNTRY[S.region]||S.region)}; change the country at the top.</p></div>
     <div class="filters">
       <div class="search-bar"><svg aria-hidden="true"><use href="#search"/></svg><input id="catQ" type="search" placeholder="Search titles or plots..." aria-label="Search titles or plots" value="${esc(catState.q)}"></div>
+      <div class="filter-row chips-scroll" id="kindChips">${[["all","All",S.DRAMAS.length],...Object.entries(KINDS).map(([k,v])=>[k,v.name,S.DRAMAS.filter(d=>d.kind===k).length])].map(([k,l,n])=>`<button class="chip" data-kind="${k}" aria-pressed="${catState.kind===k}">${l}<span class="n">${n.toLocaleString()}</span></button>`).join("")}</div>
       <div class="filter-row selects">
         <select class="chip" id="catGenre" aria-label="Genre"><option value="all">All genres</option>${allGenres().map(g=>`<option ${catState.genre===g?"selected":""}>${esc(g)}</option>`).join("")}</select>
         <select class="chip" id="catDecade" aria-label="Decade"><option value="all">Any year</option>${decades.map(d=>`<option value="${d}" ${catState.decade==String(d)?"selected":""}>${d}s</option>`).join("")}</select>
@@ -201,7 +208,7 @@ export function renderResults(){
   el.innerHTML = list.length
     ? `<div class="result-count">${list.length.toLocaleString()} ${list.length===1?"drama":"dramas"}</div><div class="grid">${list.slice(0,catState.limit).map(d=>cardHtml(d)).join("")}</div>
        ${list.length>catState.limit?`<div class="more-row"><button class="btn ghost" data-act="more">Show more</button></div>`:""}`
-    : `<div class="empty"><img src="/star.png" alt="">No K-dramas match those filters. Try another platform or clear the search.</div>`;
+    : `<div class="empty"><img src="/star.png" alt="">No dramas match those filters. Try another platform or clear the search.</div>`;
 }
 
 /* ---------- drama page ---------- */
@@ -209,7 +216,7 @@ export async function viewDetail(app, id){
   const d = S.BYID.get(id);
   if(!d){ app.innerHTML = `<div class="wrap"><a class="back" href="#catalog">← Back to catalog</a><div class="empty">We couldn't find that drama.</div></div>`; return; }
   const qs = encodeURIComponent(d.title), e = S.me?.list?.[id] || {}, ps = plats(d);
-  const similar = S.DRAMAS.filter(x=>x!==d && x.genres.some(g=>d.genres.includes(g))).map(x=>[x, x.genres.filter(g=>d.genres.includes(g)).length*2 + weighted(x) + Math.min(x.pop,200)/200]).sort((a,b)=>b[1]-a[1]).slice(0,8).map(x=>x[0]);
+  const similar = S.DRAMAS.filter(x=>x!==d && x.genres.some(g=>d.genres.includes(g))).map(x=>[x, x.genres.filter(g=>d.genres.includes(g)).length*2 + (x.kind===d.kind?3:0) + weighted(x) + Math.min(x.pop,200)/200]).sort((a,b)=>b[1]-a[1]).slice(0,8).map(x=>x[0]);
   const others = Object.entries(d.providers||{}).filter(([r])=>r!==S.region);
   const isFav = S.me?.favorites?.includes(id);
   app.innerHTML = `
@@ -219,7 +226,7 @@ export async function viewDetail(app, id){
     <div class="detail">
       <div class="detail-poster">${posterHtml(d)}</div>
       <div style="min-width:0">
-        <span class="eyebrow">K-drama · ${d.year}</span>
+        <span class="eyebrow">${esc(kindLabel(d))} · ${d.year}</span>
         <h1>${esc(d.title)}</h1>${d.original?`<div class="original">${esc(d.original)}</div>`:""}
         <div class="d-meta"><span class="score-big">${starSvg("var(--lavender-dark)")}${d.score.toFixed(1)} <small>/ 5 · ${d.votes.toLocaleString()} votes</small></span>
           <span id="communityScore"></span><span>${d.year}</span>${d.eps?`<span class="dot">•</span><span>${d.eps} episodes</span>`:""}</div>
@@ -271,8 +278,10 @@ export async function viewDetail(app, id){
 }
 
 export function viewRanking(app){
-  app.innerHTML = `<div class="wrap"><div class="page-head"><span class="eyebrow">The nunchi ranking</span><h1>Top 50 K-dramas</h1><p>Ranked by score, weighted by how many people voted, so a show with five perfect votes doesn't top the list.</p></div>
-    <div class="ranking" style="margin-top:28px">${rankRows([...S.DRAMAS].sort(byWeighted).slice(0,50))}</div></div>`;
+  const k = S.rankKind || "k", label = k==="all" ? "dramas" : KINDS[k].name;
+  app.innerHTML = `<div class="wrap"><div class="page-head"><span class="eyebrow">The nunchi ranking</span><h1>Top 50 ${label}</h1><p>Ranked by score, weighted by how many people voted, so a show with five perfect votes doesn't top the list.</p></div>
+    <div class="tabs">${[["k","K-dramas"],["c","C-dramas"],["all","All"]].map(([v,l])=>`<button class="chip" data-rankkind="${v}" aria-pressed="${k===v}">${l}</button>`).join("")}</div>
+    <div class="ranking" style="margin-top:20px">${rankRows(S.DRAMAS.filter(d=>k==="all"||d.kind===k).sort(byWeighted).slice(0,50))}</div></div>`;
 }
 
 /* ---------- community ---------- */
